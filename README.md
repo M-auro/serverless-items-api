@@ -17,7 +17,7 @@ uses **Python 3.13**, **AWS SAM**, and managed AWS services.
 | An endpoint accepting JSON | API Gateway HTTP API with `POST /items` |
 | Persist submitted data | Python Lambda writes to DynamoDB |
 | Optional weekly summary stored as a file | EventBridge Scheduler invokes a second Lambda that counts items and writes JSON to S3 |
-| Infrastructure as code, without Terraform | AWS SAM template transformed into CloudFormation |
+| Infrastructure as code | AWS SAM template transformed into CloudFormation |
 | Preferably Python source code | Two Python handlers using `boto3` |
 | Deployment documentation | [Deployment guide](DEPLOYMENT.md) |
 | High-level CI/CD description | Proposed GitHub Actions flow below; pipeline implementation is deferred |
