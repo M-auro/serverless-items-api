@@ -4,6 +4,8 @@ This technical challenge demonstrates a small, reproducible AWS application
 that accepts JSON, persists it, and generates a weekly summary. The application
 uses **Python 3.13**, **AWS SAM**, and managed AWS services.
 
+> **AI disclosure:** This README was drafted with AI assistance.
+
 ## Documentation
 
 - **This README:** what we built, why we chose it, and its trade-offs.
@@ -189,19 +191,6 @@ behavior, rather than continuing to scan an unbounded table.
   resources, and deployment passes stack tags. Individual Scheduler schedules,
   bucket policies, and Lambda permissions do not support resource tags.
   The separate SAM artifact bucket is outside this template and may be shared.
-
-## Cost and the Free Tier requirement
-
-We chose services suitable for a very small workload and avoided always-running
-compute and NAT gateways. However, this is **not a guarantee of zero cost**.
-Free Tier eligibility depends on account status, credits, service allowances,
-and usage. In particular, on-demand DynamoDB requests are not covered by the
-provisioned-capacity allowance.
-
-Before deployment, check current regional pricing and account eligibility.
-If strict zero-spend is required, use the challenge's permitted local or
-conceptual alternative, or adjust the capacity model after reviewing the
-account's allowances. Set a budget alert, noting that it is not a spending cap.
 
 ## Verification completed
 

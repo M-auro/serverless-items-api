@@ -66,17 +66,6 @@ interpreter.
 
 ## 3. Confirm AWS access
 
-Authenticate using your organization's approved method, such as AWS IAM
-Identity Center. For an existing SSO profile:
-
-```bash
-export AWS_PROFILE="YOUR_PROFILE_NAME"
-aws sso login --profile "$AWS_PROFILE"
-```
-
-Skip this example if you already have working credentials by another approved
-method. Do not put AWS credentials in source files or commit them to Git.
-
 Verify access and check that the account is the intended deployment account:
 
 ```bash
