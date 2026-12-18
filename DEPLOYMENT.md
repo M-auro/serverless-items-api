@@ -1,7 +1,8 @@
 # Deployment README: manual AWS SAM deployment
 
 This guide takes the application from local tests to a verified AWS deployment.
-It does **not** configure GitHub Actions or GitHub-to-AWS permissions.
+The repository's GitHub Actions workflow runs CI checks only; this guide does
+not configure GitHub-to-AWS permissions or automated deployments.
 
 > **AI disclosure:** This deployment guide was drafted with AI assistance.
 
@@ -313,8 +314,8 @@ sam deploy
 
 Review the change set again. Do not change generated files under
 `.aws-sam/build/`; edit source or the root template and rebuild. The local
-configuration file is ignored by Git. A future pipeline must provide its own
-explicit stack, Region, capability, and tag settings.
+configuration file is ignored by Git. If automated deployment is added later,
+its workflow must provide explicit stack, Region, capability, and tag settings.
 
 ## Troubleshooting
 

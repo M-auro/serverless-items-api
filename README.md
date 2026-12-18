@@ -22,7 +22,7 @@ uses **Python 3.13**, **AWS SAM**, and managed AWS services.
 | Infrastructure as code | AWS SAM template transformed into CloudFormation |
 | Preferably Python source code | Two Python handlers using `boto3` |
 | Deployment documentation | [Deployment guide](DEPLOYMENT.md) |
-| High-level CI/CD description | Proposed GitHub Actions flow below; pipeline implementation is deferred |
+| High-level CI/CD description | GitHub Actions CI runs tests, template linting, and a SAM build; deployment remains manual until AWS OIDC is configured |
 | Suitable for a small, low-cost exercise | On-demand services, no always-running servers; actual Free Tier coverage must be checked |
 
 ## Architecture
@@ -209,23 +209,21 @@ yet been observed. The manual invocation validates the report logic, not
 Scheduler's end-to-end delivery. Basic validation is not a full compliance or
 security assessment.
 
-## Proposed CI/CD: GitHub Actions
+## CI and future CD: GitHub Actions
 
-The pipeline is planned, **not implemented**. We intentionally proved manual
-deployment first so the pipeline can automate a known working process.
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests
+targeting `main`, pushes to `main`, and manual dispatch. It installs Python
+dependencies and `cfn-lint`, runs the unit tests, validates the SAM template,
+and builds the application. These checks do not need AWS credentials.
 
 ```text
-Feature branch -> pull request -> tests + template lint + build -> review
-  -> merge to main -> GitHub OIDC / scoped AWS role -> SAM deploy
-  -> smoke test -> deployment result
+Feature branch -> pull request -> tests + template lint + SAM build -> review
+  -> merge to main -> CI repeats
 ```
 
-Pull requests would run unit tests, `sam validate --lint`, and `sam build`
-without production credentials. Deployment would use a protected GitHub
-environment, optional approval, and an AWS IAM role assumed through GitHub
-OIDC, rather than stored long-lived AWS keys. Smoke tests would verify the API
-and persistence; a controlled summary invocation could verify report storage.
-The deployment IAM role still needs to be designed and provisioned.
+Automated deployment is not configured. After setting up GitHub OIDC and a
+scoped AWS deployment role, a future CD job could deploy with SAM and run
+smoke tests. Until then, follow the [manual deployment guide](DEPLOYMENT.md).
 
 ## Source map
 
