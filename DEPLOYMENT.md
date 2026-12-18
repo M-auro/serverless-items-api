@@ -3,6 +3,8 @@
 This guide takes the application from local tests to a verified AWS deployment.
 It does **not** configure GitHub Actions or GitHub-to-AWS permissions.
 
+> **AI disclosure:** This deployment guide was drafted with AI assistance.
+
 See the [architecture README](README.md) for design decisions and the
 trade-offs behind the implementation.
 
