@@ -1,0 +1,209 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Serverless JSON ingestion and weekly summaries using managed AWS services.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    ref:
+      - at: README.md
+        has: Architecture, security trade-offs, deployment and cleanup
+        scope: stack
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures:
+      - x86_64
+    MemorySize: 128
+    Timeout: 10
+    PropagateTags: true
+    Tags:
+      ManagedBy: aws-sam
+      Application: app-serverless
+
+Resources:
+  ItemsApi:
+    Type: AWS::Serverless::HttpApi
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: HTTP ingress for the demonstration; no authentication is configured.
+        must:
+          - Treat the endpoint as public and do not send sensitive data.
+    Properties:
+      StageName: '$default'
+      PropagateTags: true
+      Tags:
+        ManagedBy: aws-sam
+        Application: app-serverless
+
+  ItemsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Persist JSON payloads with generated IDs without provisioning capacity.
+        must:
+          - Preserve stored data on stack deletion or replacement.
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: ManagedBy
+          Value: aws-sam
+        - Key: Application
+          Value: app-serverless
+
+  SummaryBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Store versioned weekly reports separately from the table.
+        must:
+          - Block public access and preserve reports on stack deletion or replacement.
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: ManagedBy
+          Value: aws-sam
+        - Key: Application
+          Value: app-serverless
+
+  SummaryBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Require encrypted transport when accessing reports.
+        must:
+          - Deny requests that do not use TLS.
+    Properties:
+      Bucket: !Ref SummaryBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt SummaryBucket.Arn
+              - !Sub '${SummaryBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  CreateItemFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Validate requests and write one item before returning success.
+        must:
+          - Grant write access only to the items table.
+    Properties:
+      CodeUri: src/
+      Handler: create_item.handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref ItemsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt ItemsTable.Arn
+      Events:
+        CreateItem:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ItemsApi
+            Path: /items
+            Method: POST
+
+  WeeklySummaryFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Count the small demonstration table weekly and write a dated report.
+        must:
+          - Read all scan pages and restrict output writes to the summary prefix.
+    Properties:
+      CodeUri: src/
+      Handler: weekly_summary.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref ItemsTable
+          SUMMARY_BUCKET: !Ref SummaryBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:Scan
+              Resource: !GetAtt ItemsTable.Arn
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${SummaryBucket.Arn}/summaries/*'
+      Events:
+        Weekly:
+          Type: ScheduleV2
+          Properties:
+            OmitName: true
+            ScheduleExpression: 'cron(0 0 ? * MON *)'
+            ScheduleExpressionTimezone: UTC
+            FlexibleTimeWindow:
+              Mode: 'OFF'
+
+  CreateItemLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${CreateItemFunction}'
+      RetentionInDays: 14
+      Tags:
+        - Key: ManagedBy
+          Value: aws-sam
+        - Key: Application
+          Value: app-serverless
+
+  WeeklySummaryLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${WeeklySummaryFunction}'
+      RetentionInDays: 14
+      Tags:
+        - Key: ManagedBy
+          Value: aws-sam
+        - Key: Application
+          Value: app-serverless
+
+Outputs:
+  ItemsEndpoint:
+    Description: Public POST endpoint for submitting JSON objects.
+    Value: !Sub 'https://${ItemsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/items'
+  ItemsTableName:
+    Description: DynamoDB table containing submitted items.
+    Value: !Ref ItemsTable
+  SummaryBucketName:
+    Description: Private bucket containing weekly summaries.
+    Value: !Ref SummaryBucket
+  SummaryFunctionName:
+    Description: Lambda function to invoke for an immediate summary.
+    Value: !Ref WeeklySummaryFunction
