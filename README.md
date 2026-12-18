@@ -25,6 +25,8 @@ uses **Python 3.13**, **AWS SAM**, and managed AWS services.
 
 ## Architecture
 
+![Serverless Items API AWS architecture](technical_challenge.png)
+
 ```text
 REQUEST FLOW
 Client
